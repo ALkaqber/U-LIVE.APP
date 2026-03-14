@@ -119,12 +119,24 @@ async function staleWhileRevalidate(request) {
   const cache = await caches.open(RUNTIME_CACHE);
   const cached = await cache.match(request);
   
-  const fetchPromise = fetch(request).then((response) => {
-    if (response.ok) {
-      cache.put(request, response.clone());
-    }
-    return response;
-  });
+  const fetchPromise = fetch(request)
+    .then((response) => {
+      if (response.ok) {
+        cache.put(request, response.clone());
+      }
+      return response;
+    })
+    .catch((error) => {
+      // إذا فشل الجلب والطلب مخزن مؤقتاً، أرجع النسخة المخزنة
+      if (cached) {
+        return cached;
+      }
+      // إذا لم يكن هناك نسخة مخزنة، أرجع صفحة خطأ
+      return new Response('Network error', {
+        status: 503,
+        statusText: 'Service Unavailable'
+      });
+    });
   
   return cached || fetchPromise;
 }
